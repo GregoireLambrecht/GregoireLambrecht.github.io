@@ -1,0 +1,12 @@
+# Private files (never publish)
+cv/phone.tex
+CV_LAMBRECHT_160226.pdf.pdf
+
+# LaTeX build files
+*.aux
+*.log
+*.out
+*.fls
+*.fdb_latexmk
+*.xdv
+*.synctex.gz

@@ -27,3 +27,12 @@ Après avoir ajouté une page, ajoute-la aussi à `sitemap.xml`. Ne supprime pas
    ```
 3. *Settings → Pages → Deploy from a branch → `main` / root*.
    Site en ligne sur `https://gregoirelambrecht.github.io`.
+
+## CV
+
+Source : `cv/Gregoire_Lambrecht_CV.tex`. Pour mettre à jour le PDF publié :
+```bash
+cd cv && latexmk -xelatex Gregoire_Lambrecht_CV.tex && latexmk -c -xelatex Gregoire_Lambrecht_CV.tex
+```
+La version publiée n'affiche pas le téléphone. Pour une version privée avec téléphone, passe
+`\showphonetrue` (le numéro est dans `cv/phone.tex`, exclu de Git) — et ne commite pas ce PDF-là.

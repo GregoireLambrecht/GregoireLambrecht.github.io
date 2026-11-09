@@ -1,0 +1,149 @@
+% ------------------------------------------------------------------
+%  Academic CV — Grégoire Lambrecht
+%  Compile with:  latexmk -xelatex Gregoire_Lambrecht_CV.tex   (font: Arimo, via fontspec)
+%  The phone number lives in phone.tex (private, git-ignored).
+% ------------------------------------------------------------------
+\documentclass[10pt,a4paper]{article}
+
+% ---------- Options ----------
+\newif\ifshowphone
+\showphonefalse     % public version (website). \showphonetrue -> adds the phone number from phone.tex
+\IfFileExists{phone.tex}{\input{phone.tex}}{\def\cvphone{}}
+
+% ---------- Packages ----------
+\usepackage[a4paper,left=3.7cm,right=1.1cm,top=1.0cm,bottom=1.0cm]{geometry}
+\usepackage{fontspec}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usepackage{enumitem}
+\usepackage{needspace}
+\usepackage[hidelinks]{hyperref}
+
+\setmainfont{Arimo}
+\linespread{1.08}
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0pt}
+\raggedright
+\hyphenpenalty=10000
+\exhyphenpenalty=10000
+
+% ---------- Colors ----------
+\definecolor{cvtext}{HTML}{7F7F7F}   % body text
+\definecolor{cvdate}{HTML}{A6A6A6}   % dates
+\definecolor{cvname}{HTML}{BFBFBF}   % surname
+\definecolor{cvlink}{HTML}{4A4A4A}   % links
+
+% ---------- Building blocks ----------
+\newlength{\cvlabelw}\setlength{\cvlabelw}{2.75cm}
+\newlength{\cvlabelsep}\setlength{\cvlabelsep}{0.3cm}
+
+% Section: label in the left margin + shaded grey bar over the content column
+\newcommand{\cvsection}[1]{%
+  \par\vspace{3pt}\needspace{4\baselineskip}%
+  \noindent\llap{\smash{\parbox[t]{\cvlabelw}{\raggedleft\fontsize{9.5}{11.5}\selectfont\MakeUppercase{#1}}}\hspace{\cvlabelsep}}%
+  \raisebox{3pt}{\tikz\shade[top color=black!5,bottom color=black!22](0,0) rectangle (\linewidth,3pt);}%
+  \par\vspace{2pt}}
+
+% Entry: grey bold dates, bold black title, grey body on the next line(s)
+\newcommand{\cventry}[3]{%
+  \needspace{3\baselineskip}{\bfseries\color{cvdate}#1}\hspace{0.5em}{\bfseries #2}\par
+  {\color{cvtext}#3}\par\vspace{3pt}}
+
+% One-line entry: grey bold dates, bold title, grey text on the same line
+\newcommand{\cvline}[3]{%
+  {\bfseries\color{cvdate}#1}\hspace{0.5em}{\bfseries #2}{\color{cvtext}#3}\par\vspace{2pt}}
+
+% Publications
+\newcommand{\me}{\textbf{\color{black}G.~Lambrecht}}
+\newcommand{\arxiv}[1]{\href{https://arxiv.org/abs/#1}{\color{cvlink}arXiv:#1}}
+\newcommand{\pub}[3]{\item {\color{cvtext}#1.} \textbf{#2}. {\color{cvtext}#3}}
+\setlist[enumerate]{leftmargin=1.6em,itemsep=2pt,topsep=0pt,label={\color{cvdate}\bfseries[\arabic*]}}
+
+\begin{document}
+
+% ================= HEADER =================
+\noindent
+\begin{minipage}[t]{0.6\linewidth}
+  \vspace{2pt}
+  {\fontsize{22}{26}\selectfont\bfseries Grégoire \textcolor{cvname}{LAMBRECHT}}
+\end{minipage}%
+\hfill
+\begin{minipage}[t]{0.38\linewidth}
+  \raggedleft\fontsize{8}{10.5}\selectfont\itshape\color{cvtext}
+  \ifshowphone\ifx\cvphone\empty\else\cvphone\enspace·\enspace\fi\fi Shanghai / Beaune\\
+  \href{mailto:gl3048@nyu.edu}{gl3048@nyu.edu}\enspace·\enspace
+  \href{https://gregoirelambrecht.github.io}{gregoirelambrecht.github.io}\\
+  \href{https://scholar.google.com/citations?user=3Hd2OPQAAAAJ&hl=en}{Google Scholar}\enspace·\enspace
+  \href{https://www.linkedin.com/in/gr%C3%A9goire-lambrecht-137768233/}{LinkedIn}
+\end{minipage}
+\vspace{2pt}
+
+% ================= CURRENT POSITION =================
+\cvsection{Current\\position}
+\cventry{Sep. 2025 -- Present}{PhD Student, Center for Data Science, New York University}{%
+  Joint PhD program between NYU and NYU Shanghai. Advisor: Mathieu Laurière.\\
+  Mean field games: inverse problems, imitation learning, model calibration, Stackelberg games.}
+
+% ================= PAST POSITIONS =================
+\cvsection{Past\\positions}
+\cventry{Jun. -- Aug. 2025}{Pre-Doctoral Researcher, NYU Center for Data Science (remote)}{%
+  Mean field games with M.~Laurière. Supplementary funding for an early start of the PhD.}
+\cventry{Feb. -- Jun. 2025}{Research Intern, NYU Shanghai, Shanghai}{%
+  Mean field type games in a probabilistic setting, leading to preprint [5]. Supervised by M.~Laurière.}
+\cventry{Jul. 2023 -- Aug. 2024}{Junior Quantitative Researcher, Euronext FX, New York}{%
+  Large-scale market microstructure data to improve the quality of Euronext FX, Euronext's
+  FX electronic communication network (ECN). Automation tools, client analysis, data products.
+  Supervised by Paul Besson, Head of Quantitative Research.}
+
+% ================= EDUCATION =================
+\cvsection{Education}
+\cventry{2021 -- 2025}{Master of Science in Engineering (Diplôme d'ingénieur), École des Ponts, Paris}{%
+  Applied mathematics and computer science. Double degree with Sorbonne Université.}
+\cventry{2024 -- 2025}{M2 in Mathematics, Probability and Random Models, Sorbonne Université, Paris}{%
+  Stochastic calculus, Markov processes, limit theorems, large deviations, numerical probability.}
+\cventry{2019 -- 2021}{Preparatory Classes, Lycée du Parc, Lyon}{%
+  Intensive two-year program in mathematics and physics.}
+
+% ================= PUBLICATIONS =================
+\cvsection{Publications}
+\begin{enumerate}
+  \pub{\me, M.~Laurière}{Population-Aware Imitation Learning in Mean-field Games with Common Noise}
+      {ICML 2026. \arxiv{2605.03357}}
+  \pub{\me, M.~Laurière}{Inverse Problems for Costs and Controls in LQG MFGs via Mean Field Trajectories}
+      {IEEE CDC 2026, to appear. \arxiv{2606.09302}}
+\end{enumerate}
+\vspace{4pt}
+
+\cvsection{Preprints}
+\begin{enumerate}[resume]
+  \pub{\me, M.~Laurière}{Bayesian Learning of Parametric Mean Field Games with Common Noise}
+      {2026. \arxiv{2610.23387}}
+  \pub{A.~Thöni, \me, G.~Dayanıklı, Y.~Efroni, T.~Kachman, M.~Laurière}{Neural Parameter Calibration for Finite-State Mean Field Games}
+      {2026. \arxiv{2606.23155}}
+  \pub{\me, M.~Laurière}{Discrete-Time Mean Field Type Games: Probabilistic Setup}
+      {2025. \arxiv{2512.24313}}
+\end{enumerate}
+\vspace{4pt}
+
+% ================= TALKS =================
+\cvsection{Talks \&\\doctoral\\schools}
+\cvline{Jul. -- Aug. 2026}{CEMRACS 2026, CIRM, Marseille}{\ — Summer school and research project on Stackelberg MFGs with common noise. Supervised by G.~Dayanıklı and M.~Laurière.}
+\cvline{Jun. 2026}{Contributed talk, XIII Bachelier World Congress, Bologna}{\ — on [1].}
+\cvline{May 2026}{Lightning talk, IMSI Workshop on Multi-Agent and Mean Field RL, Chicago}{\ — on [1]; IMSI travel funding.}
+
+% ================= ACADEMIC SERVICE =================
+\cvsection{Academic\\service}
+\cvline{2025 -- 2026}{Teaching Assistant, MS in Data Science, NYU}{\ — Probability and Statistics for Data Science I (DS-GA 1002, Fall 2025); Probability and Statistics II (Spring 2026).}
+\cvline{Reviewer}{}{{\color{cvtext}ICLR 2026, ICML 2026, IEEE CDC 2026; Dynamic Games and Applications, Journal of Computational Physics.}}
+
+% ================= SKILLS =================
+\cvsection{Skills}
+{\color{cvtext}%
+\textbf{\color{black}Research:} mean field games, stochastic control, reinforcement and imitation learning,
+inverse problems, Bayesian inference, deep learning, semidefinite programming.\par\vspace{3pt}
+\textbf{\color{black}Programming:} Python (JAX, Flax, Optax, Equinox, PyTorch, NumPy, SciPy, CVXPY), C++, Julia, SQL,
+Git, LaTeX, HPC (Slurm).\par\vspace{3pt}
+\textbf{\color{black}Languages:} French (native), English (fluent), Chinese (working knowledge), Spanish (basic).\par}
+
+\end{document}
