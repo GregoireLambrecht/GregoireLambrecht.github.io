@@ -1,0 +1,545 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Inverse Problems for Costs and Controls in LQG MFGs via Mean Field Trajectories | Grégoire Lambrecht</title>
+  <meta name="description" content="A plain-language tour of our CDC 2026 paper: recovering the costs and controls of a linear-quadratic-Gaussian mean field game from the mean and covariance of the population.">
+  <link rel="canonical" href="https://gregoirelambrecht.github.io/blog/inverse-lqg-mfg/">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Grégoire Lambrecht">
+  <meta property="og:title" content="Inverse Problems for Costs and Controls in LQG MFGs via Mean Field Trajectories">
+  <meta property="og:description" content="Recovering the objectives of a large population of rational agents from their state distribution.">
+  <meta property="og:url" content="https://gregoirelambrecht.github.io/blog/inverse-lqg-mfg/">
+  <meta property="og:image" content="https://gregoirelambrecht.github.io/blog/inverse-lqg-mfg/img/intro-poster.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+  <link rel="stylesheet" href="post.css">
+</head>
+<body>
+  <nav class="top-nav"><a href="../../index.html">&larr; Grégoire Lambrecht</a></nav>
+
+  <main>
+    <header class="post-header">
+      <h1>Inverse Problems for Costs and Controls in LQG MFGs via Mean Field Trajectories</h1>
+      <p class="dek">Recovering the objectives of a large population of rational agents from their state distribution.</p>
+      <p class="byline">
+        Grégoire Lambrecht · November 2026 · Based on joint work with
+        <a href="https://mlauriere.github.io/">Mathieu Laurière</a>, to appear at IEEE CDC 2026 ·
+        <a href="https://arxiv.org/abs/2606.09302">Paper</a>
+      </p>
+    </header>
+
+    <!-- ============================ INTRO ============================ -->
+    <p>
+      Many real-world settings (pedestrians, drivers, traders, competitive markets) are made of a large number of
+      rational agents. Mathematical models designed for these settings usually postulate what the individuals want and
+      compute how the population behaves. But the rise of data in our society often puts us in the opposite situation:
+      behavior can be observed, while objectives remain unknown.
+    </p>
+    <p>
+      For broader background on stochastic decision-making and games under information constraints,
+      see <a href="#ref-5">[5]</a>.
+    </p>
+    <p>
+      Learning the objectives is crucial for two tasks: (i) rationalizing and understanding the behavior of individuals,
+      and (ii) making predictions.
+    </p>
+    <p>
+      Going from the observations to the objectives is an <em>inverse problem</em>. For a single decision maker, this is a
+      classical topic; see, for example, <a href="#ref-1">[1]</a> for the linear-quadratic case.
+      In multi-agent settings, it is much less explored. Recent work also investigates recovering altruism and cost
+      parameters from observations in mixed-individual mean field games <a href="#ref-4">[4]</a>.
+      We address this question in the setting of linear-quadratic mean field games,
+      a standard framework for large populations of agents, introduced in the foundational works
+      <a href="#ref-2">[2]</a>, <a href="#ref-3">[3]</a>.
+    </p>
+    <p>
+      Suppose that you observe the animation below, where each point represents an agent. More precisely, suppose that you
+      only see how the distribution of the agents evolves over time, and that the agents are at an equilibrium (each of
+      them acts optimally in some sense).
+    </p>
+
+    <figure>
+      <img src="img/intro.gif" width="640" height="520" style="max-width:560px; margin:0 auto"
+           alt="Animation: about nine hundred agents, drawn as violet dots, moving together as a cloud that turns and contracts.">
+      <figcaption>
+        A population of agents at equilibrium. Each dot is an agent.
+      </figcaption>
+    </figure>
+
+    <p>From this observation alone, we would like to answer three questions:</p>
+    <ol>
+      <li>Given this population, at a given time and a given position, what action would be optimal?</li>
+      <li>If the population started from a different configuration, could we predict the optimal actions?</li>
+      <li>Can we find objectives that explain this behavior?</li>
+    </ol>
+    <p>Note that we might be able to answer the first two questions without even answering the last one.</p>
+    <p>
+      These are the questions of our paper, written with Mathieu Laurière. This post gives an informal presentation of it,
+      which I hope you will enjoy reading.
+    </p>
+
+    <!-- ============================ FORWARD ============================ -->
+    <h2>Linear-quadratic-Gaussian mean field games</h2>
+    <p>
+      An agent has a state $X_t \in \mathbb{R}^n$ and chooses a control $\alpha_t \in \mathbb{R}^n$. Its state $X_t$ evolves as
+    </p>
+    $$ dX_t = (A X_t + B\alpha_t)\,dt + \sigma\, dW_t , \qquad X_0 \sim \mathcal N(\bar x_0, \Sigma_0). $$
+    <p>
+      The matrix $A$ is the uncontrolled drift, the matrix $B$ describes how the control acts on the state, and
+      $\sigma\,dW_t$ is a random shock, independent from one agent to the next. Over a time window $[0,T]$, the agent
+      minimizes
+    </p>
+    $$ \begin{aligned}
+        J(\alpha; \mu) = \mathbb{E}\Big[ &\int_0^T \big(
+        \underbrace{\alpha_t^\top R\, \alpha_t}_{\text{effort}}
+        + \underbrace{X_t^\top Q\, X_t}_{\text{distance to target}}
+        + \underbrace{X_t^\top \bar Q\, \bar x_t}_{\text{population interaction}} \big)\,dt \\
+        &+ X_T^\top Q_T X_T + X_T^\top \bar Q_T\, \bar x_T \Big],
+      \end{aligned} $$
+    <p>
+      where $\mu = (\mu_t)_{t \in [0,T]}$ is the distribution of the population over time and
+      $\bar x_t = \int x \, \mu_t(dx)$ is its mean, the state of the average agent. There are three ingredients:
+    </p>
+    <ul>
+      <li><strong>Effort</strong> ($R$): acting is costly.</li>
+      <li><strong>Distance to the target</strong> ($Q$ along the way, $Q_T$ at the end): the agents want to get close to
+          the origin.</li>
+      <li><strong>Population interaction</strong> ($\bar Q$ along the way, $\bar Q_T$ at the end): in one dimension the term is
+          $\bar Q\, x\, \bar x$. It is a penalty when the agent and the average agent are on the same side of the origin,
+          and a reward when they are on opposite sides. Agents therefore tend to avoid the side where the population mean $\bar x_t$ is.</li>
+    </ul>
+    <p>
+      The <em>mean field</em> assumption is that the population is so large that a single agent has no influence on the
+      others: each agent takes the distribution $\mu$ as given. An <em>equilibrium</em> is a pair consisting of a control
+      $\hat\alpha$ and a distribution $\mu$ such that
+    </p>
+    $$ \text{(i)}\quad \hat\alpha \in \operatorname*{arg\,min}_{\alpha}\, J(\alpha; \mu),
+       \qquad\qquad
+       \text{(ii)}\quad \mu_t = \operatorname{Law}\big(X_t^{\hat\alpha}\big) \quad \text{for all } t \in [0,T]. $$
+    <p>
+      Condition (i) says that, if the population moves according to $\mu$, then $\hat\alpha$ is the best response of an
+      individual agent. Condition (ii) says that, if every agent uses $\hat\alpha$, then the population does move according
+      to $\mu$. In other words, nobody has an interest in deviating, and the population behaves as everybody expected.
+    </p>
+    <p>
+      In LQG mean field games, the population stays Gaussian, so its mean $\bar x_t$ and its covariance $\Sigma_t$ are
+      enough to describe it. Moreover, the equilibrium can be computed from a system of differential equations. Writing
+      $S = B R^{-1} B^\top$, we have
+    </p>
+    $$ \begin{aligned}
+        &\dot P_t + P_t A + A^\top P_t - P_t S P_t + Q = 0, && P_T = Q_T, \\
+        &\dot \Sigma_t = (A - S P_t)\, \Sigma_t + \Sigma_t\, (A - S P_t)^\top + \sigma \sigma^\top, && \Sigma_0 \text{ given}, \\
+        &\dot{\bar x}_t = (A - S P_t)\, \bar x_t - S\, r_t, && \bar x_0 \text{ given}, \\
+        &-\dot r_t = (A^\top - P_t S)\, r_t + \tfrac12 \bar Q\, \bar x_t, && r_T = \tfrac12 \bar Q_T\, \bar x_T,
+      \end{aligned} $$
+    <p>
+      and the optimal control $\hat\alpha_t$ is a linear feedback of the state $X_t$:
+    </p>
+    $$ \hat\alpha_t = -R^{-1} B^\top \big( P_t X_t + r_t \big) = -\big( \tilde P_t\, X_t + \tilde r_t \big), $$
+    <p>where $\tilde P_t = R^{-1} B^\top P_t$ and $\tilde r_t = R^{-1} B^\top r_t$.</p>
+    <p>
+      The first equation is a Riccati equation, solved backward in time from $P_T = Q_T$. Its solution $P_t$ does not depend on
+      the initial distribution $\mu_0$ of the population. The second one, for the covariance $\Sigma_t$, only involves $P_t$. The last two
+      are coupled: the mean $\bar x_t$ starts from $\bar x_0$ and moves forward in time, while $r_T$ is fixed at the final time and
+      depends on the whole mean trajectory $\bar x$. The <em>feedback gain</em> $\tilde P_t$ describes how hard an agent pushes
+      back, depending on where it stands. The <em>offset</em> $\tilde r_t$ is a push common to all agents,
+      which depends on how the population evolves. In the paper, we show that this system has a unique solution, hence
+      that the game has exactly one equilibrium.
+    </p>
+
+    <figure data-figure="forward">
+      <p class="fig-title">Try it: from costs to behavior</p>
+      <div class="legend">
+        <span class="key"><span class="swatch"></span>$\bar x_t$</span>
+        <span class="key"><span class="ellipse"></span>$\Sigma_t$</span>
+        <span class="key"><span class="dot highlight"></span>one agent</span>
+        <span class="key"><span class="control-arrow" aria-hidden="true">⟶</span>its control $B\hat\alpha_t$</span>
+      </div>
+      <canvas aria-label="Animated population of agents with its mean trajectory and covariance ellipse; the sliders below change the costs and the dynamics."></canvas>
+      <div class="toolbar">
+        <button type="button" data-action="play">Pause</button>
+        <input type="range" data-role="time" min="0" max="160" step="1" value="0" aria-label="Time" style="flex:1; accent-color:var(--blue)">
+        <button type="button" data-action="reset">Reset</button>
+      </div>
+      <div class="controls">
+        <label><span>Effort cost $R$</span><span class="val"></span>
+          <input type="range" data-key="effort" data-log data-prefix="×" min="-1.5" max="1.5" step="0.05" value="0"></label>
+        <label><span>Pull to the target along the way $Q$</span><span class="val"></span>
+          <input type="range" data-key="pull" data-prefix="×" min="0" max="4" step="0.05" value="1"></label>
+        <label><span>Pull to the target at the end $Q_T$</span><span class="val"></span>
+          <input type="range" data-key="pullT" data-prefix="×" min="0" max="4" step="0.05" value="1"></label>
+        <label><span>Population interaction terms $\bar Q,\ \bar Q_T$</span><span class="val"></span>
+          <input type="range" data-key="crowd" data-prefix="×" min="0" max="6" step="0.05" value="1"></label>
+        <label><span>Noise $\sigma$</span><span class="val"></span>
+          <input type="range" data-key="noise" min="0.05" max="0.8" step="0.01" value="0.35"></label>
+        <label><span>Swirl of the drift $A$</span><span class="val"></span>
+          <input type="range" data-key="swirl" min="-3" max="3" step="0.05" value="1.6"></label>
+      </div>
+      <figcaption>
+        LQG solution. Violet dots: 500 simulated agents. Ellipse: two-standard-deviation contour determined by
+        the covariance $\Sigma_t$. Deep violet curve: the mean trajectory $\bar x$. One agent is shown in
+        yellow with the effect of its control $\hat\alpha_t$ on its state $X_t$, $B\hat\alpha_t = -B\tilde P_t X_t - B\tilde r_t$ (deep violet
+        arrow). Each cost slider multiplies the corresponding matrices of the example by a factor.
+      </figcaption>
+    </figure>
+
+
+    <!-- ============================ INVERSE ============================ -->
+    <h2>The inverse problem</h2>
+    <p>
+      We know the dynamics parameter tuple $\gamma_1=(A, B, \sigma)$, that is, how states $X_t$ respond to controls $\alpha_t$ and to noise $\sigma\,dW_t$.
+      We do not know the cost parameter tuple $\gamma_2=(R, Q, Q_T, \bar Q, \bar Q_T)$. We observe some mean field state trajectories described by their mean $\bar x_t$ and covariance $\Sigma_t$ over $t\in[0,T]$.
+    </p>
+
+    <figure data-figure="observed">
+      <div class="legend">
+        <span class="key"><span class="swatch blue"></span>$\bar x_t^1$</span>
+        <span class="key"><span class="ellipse"></span>$\Sigma_t^1$</span>
+        <span class="key"><span class="swatch orange"></span>$\bar x_t^2$</span>
+        <span class="key"><span class="ellipse orange"></span>$\Sigma_t^2$</span>
+      </div>
+      <canvas aria-label="Two mean trajectories converging to the target, each with covariance ellipses that shrink over time."></canvas>
+      <figcaption>
+        The data $\{(\bar x^i_t, \Sigma^i_t)_{t\in [0, T]} \mid i \in \{1, 2\}\}$. Two populations playing the same game from two different initial distributions. This is all the observer sees.
+      </figcaption>
+    </figure>
+
+    <p>We ask three questions:</p>
+    <ul class="questions">
+      <li><span class="q">Q1</span> Is it possible to recover the optimal control $\hat\alpha_t$ for the observed initializations?</li>
+      <li><span class="q">Q2</span> Is it possible to recover the optimal control $\hat\alpha_t$ for any arbitrary initialization?</li>
+      <li><span class="q">Q3</span> Is it possible to recover an admissible cost parameter tuple $\gamma_2'$, given the dynamics parameter tuple $\gamma_1$, that reproduces the observed mean-covariance trajectories $(\bar x_t,\Sigma_t)_{t\in[0,T]}$?</li>
+    </ul>
+
+    <!-- ============================ NON-IDENTIFIABILITY ============================ -->
+    <h2>Injectivity of the trajectory mapping</h2>
+    <p>
+      From the viewpoint of inverse problems, a fundamental question is:
+      <strong>can two distinct parameter tuples $\gamma$ and $\gamma'$ generate exactly the same equilibrium trajectories $(\bar x_t,\Sigma_t)_{t\in[0,T]}$?</strong>
+      Answering this question tells us whether we can hope to recover a unique parameter tuple $\gamma$ or whether several
+      parameter tuples may explain the same observations.
+    </p>
+    <p>
+      Write the parameter tuple as $\gamma=(\gamma_1,\gamma_2)\in\Gamma$, consisting of the dynamics parameter tuple
+      $\gamma_1=(A,B,\sigma)\in\Gamma_1$ and the cost parameter tuple $\gamma_2=(R,Q,Q_T,\bar Q,\bar Q_T)\in\Gamma_2$.
+      Here, $\Gamma$, $\Gamma_1$, and $\Gamma_2$ denote the corresponding sets of admissible parameter tuples.
+    </p>
+    <p><strong>The observation operator $\psi_\gamma$.</strong> Given a collection of initial conditions $\mathcal I$, written as</p>
+    $$ \mathcal I=\{(\bar x_0^i,\Sigma_0^i)\}_{i=1}^k, $$
+    <p>we denote the corresponding equilibrium mean-covariance trajectories by</p>
+    $$ \psi_\gamma(\mathcal I)
+       = \left((\bar x_t^i,\Sigma_t^i)_{t\in[0,T]}\right)_{i=1}^k. $$
+    <p>
+      Thus, the observation operator $\psi_\gamma$ describes how the population evolves from any given collection of initial conditions $\mathcal I$.
+    </p>
+    <p>
+      The answer to our question is yes: <strong>different parameter tuples $\gamma$ and $\gamma'$ can produce exactly the same trajectories $(\bar x_t,\Sigma_t)_{t\in[0,T]}$</strong>.
+      In particular, we show that replacing $B$ by the identity and $R$ by $(B^\top)^{-1}RB^{-1}$ leaves all equilibrium
+      mean-covariance trajectories unchanged. This means that $B$ and $R$ cannot be identified separately from these
+      observations.
+    </p>
+    <p>
+      From now on, we keep the dynamics parameter tuple $\gamma_1=(A,B,\sigma)$ fixed and known. Even then, the cost parameter tuple $\gamma_2$ need not be unique.
+    </p>
+    <p>
+      <strong>Consistent cost parameter tuples $\gamma_2$ and $\gamma_2'$.</strong> We call two cost parameter tuples $\gamma_2$ and $\gamma_2'$
+      <em>consistent with respect to $\gamma_1$</em> if
+    </p>
+    $$ \psi_{(\gamma_1,\gamma_2)}
+       = \psi_{(\gamma_1,\gamma_2')}.
+    $$
+    <p>
+      Consistency therefore means that the two games must generate the same
+      mean-covariance trajectories $(\bar x_t,\Sigma_t)_{t\in[0,T]}$ from <strong>every initialization</strong>.
+    </p>
+    <p>To state a sufficient condition for consistency, define for any matrix $Z$</p>
+    $$ \begin{aligned}
+         \tilde Z &= R^{-1}B^\top Z,
+       \end{aligned} $$
+    <p>and</p>
+    $$ \mathcal A=R^{-1}B^\top A^\top(B^\top)^{-1}R. $$
+    <p>
+      <strong>Theorem — A sufficient condition for consistency.</strong><br>
+      <em>For a fixed dynamics parameter tuple $\gamma_1=(A,B,\sigma)$, two admissible cost parameter tuples $\gamma_2$ and $\gamma_2'$ are consistent if</em>
+    </p>
+    $$ (\tilde Q,\tilde Q_T,\tilde{\bar Q},\tilde{\bar Q}_T,\mathcal A)
+       = (\tilde Q',\tilde Q_T',\tilde{\bar Q}',\tilde{\bar Q}_T',\mathcal A'). $$
+    <div class="takeaway">
+      <p>
+        So the goal has to change. We cannot ask for <em>the</em> costs $\gamma_2$. We ask for <strong>consistent</strong> costs $\gamma_2'$:
+        any costs $\gamma_2'$ that generate exactly the same mean-covariance trajectories $(\bar x_t,\Sigma_t)_{t\in[0,T]}$ as the true costs $\gamma_2$, from every starting point.
+      </p>
+    </div>
+
+    <figure data-figure="nonid">
+      <p class="fig-title">Try it: change the costs without changing the mean-covariance trajectory</p>
+      <div class="legend">
+        <span class="key"><span class="swatch"></span>original costs $\gamma_2$</span>
+        <span class="key"><span class="swatch blue dashed"></span>current costs $\gamma_2'$</span>
+      </div>
+      <canvas aria-label="Mean trajectory and covariance ellipses for the original costs, with the mean-covariance trajectory for the current costs overlaid."></canvas>
+      <div class="controls one-col">
+        <label><span>1. Rescale all the costs $\gamma_2$</span><span class="val"></span>
+          <input type="range" data-key="all" data-log data-prefix="×" min="-2" max="2" step="0.05" value="0"></label>
+        <label><span>2. Rescale the costs $\gamma_2$ along one principal axis only</span><span class="val"></span>
+          <input type="range" data-key="axis" data-log data-prefix="×" min="-2" max="2" step="0.05" value="0"></label>
+        <label><span>3. Rescale the effort cost $R$ only</span><span class="val"></span>
+          <input type="range" data-key="effort" data-log data-prefix="×" min="-2" max="2" step="0.05" value="0"></label>
+      </div>
+      <div class="toolbar"><div class="status" aria-live="polite"></div><span class="spacer"></span><button type="button" data-action="reset">Reset</button></div>
+      <div class="costs-wrap">
+        <table class="costs">
+          <thead><tr><th></th><th>$R$</th><th>$Q$</th><th>$Q_T$</th><th>$\bar Q$</th><th>$\bar Q_T$</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <figcaption>
+        Sliders 1 and 2 change all cost matrices $(R,Q,Q_T,\bar Q,\bar Q_T)$, but the mean-covariance trajectory $(\bar x_t,\Sigma_t)_{t\in[0,T]}$ remains unchanged. Slider 3 changes this trajectory.
+        Here the drift matrix $A$ and the cost matrices $(R,Q,Q_T,\bar Q,\bar Q_T)$ share the same principal axes, which is what makes slider 2 invisible.
+      </figcaption>
+    </figure>
+
+    <p>
+      Multiplying all cost matrices $(R,Q,Q_T,\bar Q,\bar Q_T)$ by the same positive factor does not change the agents' decisions: this is what the first
+      slider illustrates. The second slider shows a less obvious ambiguity. When the drift matrix $A$ and the cost matrices $(R,Q,Q_T,\bar Q,\bar Q_T)$ share the same
+      principal axes, the cost matrices $(R,Q,Q_T,\bar Q,\bar Q_T)$ can change by different factors along those axes without changing the trajectories $(\bar x_t,\Sigma_t)_{t\in[0,T]}$.
+      The third slider changes only the effort cost $R$ and shows that not every change is invisible.
+    </p>
+
+    <!-- ============================ METHOD ============================ -->
+    <h2>Main Results</h2>
+
+
+    <figure>
+      <div class="pipeline" role="img" aria-label="Diagram of the method: covariances give the feedback gain, which gives three of the identifiable matrices; means give the offset, which gives the other two; a semidefinite program turns them into consistent costs.">
+        <div class="box data">covariances $\Sigma_t$<small>of two populations</small></div>
+        <div class="arrow">&rarr;</div>
+        <div class="box">gain $\tilde P_t$ <span class="tag">Q1</span><small>step 1</small></div>
+        <div class="arrow">&rarr;</div>
+        <div class="box">$\mathcal A,\ \tilde Q,\ \tilde Q_T$<small>step 3</small></div>
+
+        <div class="box data">means $\bar x_t$<small>of $n$ populations</small></div>
+        <div class="arrow">&rarr;</div>
+        <div class="box">offset $\tilde r_t$ <span class="tag">Q1</span><small>step 2, uses $\tilde P_t$</small></div>
+        <div class="arrow">&rarr;</div>
+        <div class="box">$\tilde{\bar Q},\ \tilde{\bar Q}_T$<small>step 3, uses $\mathcal A$</small></div>
+
+        <div class="down">&darr;</div>
+        <div class="box out wide">semidefinite program &rarr; consistent costs $R',\ Q',\ Q_T',\ \bar Q',\ \bar Q_T'$
+          <span class="tag">Q3</span> <span class="tag">Q2</span><small>step 4</small></div>
+      </div>
+      <figcaption>The method at a glance. Grey boxes are observations; the outlined box is the output.</figcaption>
+    </figure>
+
+
+    <p>The method peels the observations layer by layer.</p>
+
+    <h3>Step 1. From the covariance trajectories $\Sigma$ to the feedback gain $\tilde P$</h3>
+    <p>The covariance $\Sigma_t$ of the population obeys</p>
+    $$ \dot\Sigma_t = (A - B\tilde P_t)\,\Sigma_t + \Sigma_t\,(A - B\tilde P_t)^\top + \sigma\sigma^\top . $$
+    <p>
+      We observe $\Sigma_t$, hence its time derivative $\dot\Sigma_t$, and we know $A$, $B$ and $\sigma$. The only unknown is the gain
+      $\tilde P_t$, and the equation is linear in it. However, both sides are symmetric matrices, so one observation
+      provides $n(n+1)/2$ equations for the $n^2$ entries of $\tilde P_t$. In dimension two, that is three equations for
+      four unknowns.
+    </p>
+
+    <figure data-figure="gain">
+      <p class="fig-title">Try it: one population or two?</p>
+      <div class="legend">
+        <span class="key"><span class="swatch gray" style="border-top-width:4px"></span>true gain $\tilde P_t$</span>
+        <span class="key"><span class="swatch blue"></span>gain $\tilde P_t$ recovered from the covariances $\Sigma_t^1,\Sigma_t^2$</span>
+      </div>
+      <canvas aria-label="Four small charts, one per entry of the two-by-two feedback gain, comparing the true value over time with the value recovered from the data."></canvas>
+      <div class="readout"></div>
+      <div class="toolbar">
+        <span>Use the covariance $\Sigma_t$ of</span>
+        <span class="seg" role="group" aria-label="Populations used">
+          <button type="button" data-use="1" aria-pressed="false">Observation 1</button>
+          <button type="button" data-use="2" aria-pressed="false">Observation 2</button>
+          <button type="button" data-use="both" aria-pressed="true">Both observations</button>
+        </span>
+      </div>
+      <div class="status" aria-live="polite"></div>
+      <figcaption>
+        Recovering the gain $\tilde P_t$ of the two populations shown above. With a single population the equations do not determine the gain $\tilde P_t$
+        (the figure shows the smallest solution, which is wrong). With both populations the gain $\tilde P_t$ is recovered at every time.
+      </figcaption>
+    </figure>
+
+    <h3>Step 2. From the mean trajectories $\bar x$ and the feedback gain $\tilde P$ to the offset $\tilde r$</h3>
+    <p>The mean $\bar x_t$ of the population obeys</p>
+    $$ \dot{\bar x}_t = (A - B\tilde P_t)\,\bar x_t - B\,\tilde r_t . $$
+    <p>
+      Now that $\tilde P_t$ is known, this gives the offset $\tilde r_t$ of each observed population directly. At this point we know
+      the complete strategy $\alpha_t = -(\tilde P_t X_t + \tilde r_t)$ that the observed agents were using.
+      <strong>This answers Q1.</strong>
+    </p>
+    <p>
+      It does not answer Q2. The gain $\tilde P_t$ is the same for every population, but the offset $\tilde r_t$ depends on the
+      mean trajectory $\bar x$, and for a population starting from an initialization we have not observed, we do not know that mean trajectory $\bar x$.
+    </p>
+
+    <h3>Step 3. From the feedback gain $\tilde P$ and the offset $\tilde r$ to the transformed parameters $(\mathcal A,\tilde Q,\tilde Q_T,\tilde{\bar Q},\tilde{\bar Q}_T)$</h3>
+    <p>The gain $\tilde P_t$ is the solution of a Riccati equation,</p>
+    $$ \dot{\tilde P}_t + \tilde P_t A + \mathcal A\,\tilde P_t - \tilde P_t B \tilde P_t + \tilde Q = 0,
+       \qquad \tilde P_T = \tilde Q_T . $$
+    <p>
+      We now know the whole curve $t \mapsto \tilde P_t$. The only unknowns left in this equation are the constant matrices
+      $\mathcal A$ and $\tilde Q$, and they appear linearly. Provided the gain $\tilde P_t$ varies enough over
+      time, they can be determined. The value of the gain $\tilde P_T$ at the final time is $\tilde Q_T$.
+    </p>
+    <p>
+      The offset $\tilde r$ satisfies a similar equation involving $\tilde{\bar Q}$, with final value
+      $\tilde r_T = \tfrac12 \tilde{\bar Q}_T\, \bar x_T$. Since $\tilde r_t$ is a vector and $\tilde{\bar Q}$ a matrix,
+      one observation is again not enough. We need $n$ observations whose initial means $\bar x_0^1,\ldots,\bar x_0^n$ are linearly independent.
+    </p>
+
+    <h3>Step 4. From the tilde coefficients $\tilde Z$ to the exploitable ones $Z$</h3>
+    <p>
+      The five matrices $(\mathcal A,\tilde Q,\tilde Q_T,\tilde{\bar Q},\tilde{\bar Q}_T)$ we just recovered are exactly the ones that appeared in the non-uniqueness result.
+      Given $\mathcal A, \tilde Q, \tilde Q_T, \tilde{\bar Q}, \tilde{\bar Q}_T$, we aim to determine
+      some cost matrices $R', Q', Q_T', \bar Q', \bar Q_T'$ such that:
+    </p>
+    <ul>
+      <li>$R'$ is symmetric, and $R'\mathcal A = B^\top A^\top (B^\top)^{-1} R'$;</li>
+      <li>$Q' = (B^\top)^{-1} R' \tilde Q$ is symmetric, and likewise for $Q_T'$, $\bar Q'$ and $\bar Q_T'$;</li>
+      <li>$R'$ is positive definite and $Q', Q_T', \bar Q', \bar Q_T'$ are positive semidefinite, as costs should be.</li>
+    </ul>
+    <p>
+      The first two lines are linear equations in $R'$. The third says that some matrices, which depend linearly on $R'$, are
+      positive semidefinite. Linear equations plus semidefinite constraints determine a <em>semidefinite program</em>. Among all the candidates, we take the smallest one such that
+      $R' \succeq \varepsilon I$. We prove that this program has a unique solution and that the cost parameter tuple $\gamma_2'$ it returns is
+      consistent with the true cost parameter tuple $\gamma_2$.
+    </p>
+    <p>
+      <strong>This answers Q3 and subsequently Q2</strong>: to get the optimal control $\hat\alpha_t$ for an unobserved initialization, we can solve the
+      forward problem with the recovered costs $\gamma_2'$.
+    </p>
+
+    <figure data-figure="predict">
+      <p class="fig-title">Try it: predict an unobserved population</p>
+      <div class="legend">
+        <span class="key"><span class="swatch observed"></span>observed mean trajectories $\bar x^1,\bar x^2$</span>
+        <span class="key"><span class="swatch"></span>true costs $\gamma_2$</span>
+        <span class="key"><span class="swatch blue dashed"></span>recovered costs $\gamma_2'$</span>
+      </div>
+      <canvas style="touch-action: pan-y" aria-label="A draggable starting point. The trajectory computed with the true costs and the one computed with the recovered costs are overlaid and coincide."></canvas>
+      <div class="toolbar">
+        <span class="seg" role="group" aria-label="Game">
+          <button type="button" data-game="swirl" aria-pressed="true">Generic game</button>
+          <button type="button" data-game="symmetric" aria-pressed="false">Symmetric game</button>
+        </span>
+      </div>
+      <div class="controls one-col">
+        <label><span>Initial spread of the new population</span><span class="val"></span>
+          <input type="range" data-key="spread" data-prefix="×" min="0.3" max="2.5" step="0.05" value="1"></label>
+      </div>
+      <div class="costs-wrap">
+        <table class="costs">
+          <thead><tr><th></th><th>$R$</th><th>$Q$</th><th>$Q_T$</th><th>$\bar Q$</th><th>$\bar Q_T$</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <figcaption>
+        The recovered costs $\gamma_2'$ were computed once, from the two observed populations (grey), by the method above.
+        Both mean-covariance trajectories $(\bar x_t,\Sigma_t)_{t\in[0,T]}$ are then recomputed in your browser for the starting point you choose. They coincide,
+        although the two cost parameter tuples $\gamma_2$ and $\gamma_2'$ differ.
+      </figcaption>
+    </figure>
+
+
+    <!-- ============================ NUMERICS ============================ -->
+    <h2>Does it work numerically?</h2>
+    <p>
+      In the <a href="https://arxiv.org/abs/2606.09302">long version of the paper</a> we run the whole pipeline on 100
+      randomly drawn two-dimensional games. For each one we generate two mean-covariance trajectories $(\bar x_t^i,\Sigma_t^i)_{t\in[0,T]}$, $i=1,2$, recover costs $\gamma_2'$, and solve the game again
+      with the recovered costs $\gamma_2'$.
+    </p>
+    <figure class="narrow">
+      <img src="img/errors.png" width="1200" height="800" loading="lazy"
+           alt="Box plots on a logarithmic scale of the relative error over 100 random games: about one in a thousand for the mean trajectory and the covariance trajectory, between about three and one hundred for the matrix R, and a few in a thousand for the matrix A.">
+      <figcaption>
+        Relative errors over 100 random games (figure from the paper). The mean $\bar x_t$ and covariance $\Sigma_t$ trajectories are
+        reproduced accurately, and so is the identifiable matrix $\mathcal A$. The matrix $R$ is not recovered,
+        and should not be expected to be.
+      </figcaption>
+    </figure>
+    <p>
+      The mean-covariance trajectories $(\bar x_t,\Sigma_t)_{t\in[0,T]}$ are reproduced with a median relative error typically
+      below one percent, while the recovered $R$ is far from the one used to generate the data. 
+    </p>
+
+    <!-- ============================ SUMMARY ============================ -->
+    <h2>In short</h2>
+    <table class="summary">
+      <thead><tr><th>Question</th><th>What we need to observe</th><th>Answer</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>Q1. Strategy $\hat\alpha_t$ of the observed populations</td>
+          <td>Two populations with sufficiently different covariances $\Sigma_t^1,\Sigma_t^2$ (one if $n=1$)</td>
+          <td>Yes, by explicit formulas</td>
+        </tr>
+        <tr>
+          <td>Q3. Costs $\gamma_2'$ that reproduce the observations</td>
+          <td rowspan="2">$n$ populations with linearly independent initial means $\bar x_0^1,\ldots,\bar x_0^n$, and a gain $\tilde P_t$ that varies enough over time</td>
+          <td>Yes, consistent costs $\gamma_2'$ through a semidefinite program. The true costs $\gamma_2$ might not be identified.</td>
+        </tr>
+        <tr>
+          <td>Q2. Strategy $\hat\alpha_t$ of any other population</td>
+          <td>Yes, by solving the game with the consistent costs $\gamma_2'$</td>
+        </tr>
+      </tbody>
+    </table>
+    <p>In every case, the dynamics parameter tuple $\gamma_1=(A, B, \sigma)$ is assumed known.</p>
+
+    <h2>References</h2>
+    <p class="refs" id="ref-1">
+      [1] F. Jean and S. Maslovskaya.
+      <em>Inverse optimal control problem: the linear-quadratic case.</em>
+      IEEE Conference on Decision and Control (CDC), 2018, pp. 888–893.
+      <a href="https://doi.org/10.1109/CDC.2018.8619204">[DOI]</a>
+    </p>
+    <p class="refs" id="ref-2">
+      [2] M. Huang, R. P. Malhamé, and P. E. Caines.
+      <em>Large population stochastic dynamic games: closed-loop McKean–Vlasov systems and the Nash certainty equivalence principle.</em>
+      Communications in Information and Systems, 6(3), pp. 221–252, 2006.
+    </p>
+    <p class="refs" id="ref-3">
+      [3] J.-M. Lasry and P.-L. Lions.
+      <em>Mean field games.</em>
+      Japanese Journal of Mathematics, 2(1), pp. 229–260, 2007.
+    </p>
+    <p class="refs" id="ref-4">
+      [4] H. Cao, G. Dayanıklı, and X. Shi.
+      <em>Inverse Learning of the Altruism and Cost Level in Mixed-Individual Mean Field Games.</em>
+      IEEE Conference on Decision and Control (CDC), 2026, to appear.
+      <a href="https://arxiv.org/abs/2609.13469">[arXiv]</a>
+    </p>
+    <p class="refs" id="ref-5">
+      [5] S. Yüksel and T. Başar.
+      <em>Stochastic Teams, Games, and Control under Information Constraints.</em>
+      Birkhäuser, 2024.
+      <a href="https://doi.org/10.1007/978-3-031-54071-4">[DOI]</a>
+    </p>
+    <h3>Our paper</h3>
+    <p class="refs">
+      G. Lambrecht and M. Laurière.
+      <em>Inverse Problems for Costs and Controls in LQG MFGs via Mean Field Trajectories.</em>
+      IEEE Conference on Decision and Control (CDC), 2026, to appear.
+      <span class="links"><a href="https://arxiv.org/abs/2606.09302">[arXiv, long version]</a></span>
+    </p>
+  </main>
+
+  <footer>© 2026 Grégoire Lambrecht</footer>
+
+  <script src="data/scenarios.js"></script>
+  <script src="js/lqg.js"></script>
+  <script src="js/figures.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"
+          onload="renderMathInElement(document.body, {delimiters: [{left: '$$', right: '$$', display: true}, {left: '$', right: '$', display: false}]});"></script>
+</body>
+</html>
